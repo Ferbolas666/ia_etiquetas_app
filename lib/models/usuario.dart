@@ -3,12 +3,14 @@ class Usuario {
   final String nome;
   final String email;
   final String perfil;
+  final String? cozinhaId;
 
   Usuario({
     required this.id,
     required this.nome,
     required this.email,
     required this.perfil,
+    this.cozinhaId,
   });
 
   factory Usuario.fromJson(Map<String, dynamic> json) {
@@ -17,6 +19,7 @@ class Usuario {
       nome: json['nome'] ?? '',
       email: json['email'] ?? '',
       perfil: json['perfil'] ?? 'operador',
+      cozinhaId: json['cozinha_id'] as String?,
     );
   }
 

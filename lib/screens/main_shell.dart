@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/sessao.dart';
+import '../services/modelos_service.dart';
 import 'home/home_screen.dart';
 import 'templates/templates_tab.dart';
 import 'scanner/scanner_tab.dart';
@@ -14,7 +15,8 @@ const _muted = Color(0xFF7C8899);
 
 class MainShell extends StatefulWidget {
   final Sessao sessao;
-  const MainShell({super.key, required this.sessao});
+  final ModelosService? modelosService;
+  const MainShell({super.key, required this.sessao, this.modelosService});
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -22,6 +24,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  int? _totalModelos;
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +33,13 @@ class _MainShellState extends State<MainShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          HomeScreen(sessao: widget.sessao),
-          const TemplatesTab(),
+          HomeScreen(sessao: widget.sessao, totalModelos: _totalModelos),
+          TemplatesTab(
+            sessao: widget.sessao,
+            ativo: _index == 1,
+            service: widget.modelosService,
+            onCarregado: (total) => setState(() => _totalModelos = total),
+          ),
           const ScannerTab(),
           PerfilTab(sessao: widget.sessao),
         ],

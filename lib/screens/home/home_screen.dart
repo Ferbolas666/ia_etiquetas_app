@@ -15,7 +15,8 @@ const _amber = Color(0xFFFBBF24);
 
 class HomeScreen extends StatelessWidget {
   final Sessao sessao;
-  const HomeScreen({super.key, required this.sessao});
+  final int? totalModelos;
+  const HomeScreen({super.key, required this.sessao, this.totalModelos});
 
   void _snack(BuildContext context, String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -129,7 +130,7 @@ class HomeScreen extends StatelessWidget {
                 Expanded(
                   child: _Stat(
                     icon: Icons.dashboard_customize_outlined,
-                    value: _fmt(empresa.totalModelos),
+                    value: totalModelos == null ? '—' : _fmt(totalModelos!),
                     label: 'Modelos',
                     color: _amber,
                   ),
@@ -198,39 +199,6 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ),
-
-            const SizedBox(height: 28),
-
-            Row(
-              children: const [
-                Text(
-                  'Continuar de onde parou',
-                  style: TextStyle(
-                    color: _text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            _RecentTile(
-              icon: Icons.qr_code_2,
-              title: 'Etiqueta de Produto',
-              subtitle: 'Editada há 2h',
-              color: _blue,
-              onTap: () => _snack(context, 'Abrir etiqueta — em breve'),
-            ),
-            const SizedBox(height: 8),
-            _RecentTile(
-              icon: Icons.local_offer_outlined,
-              title: 'Preço Gôndola',
-              subtitle: 'Editada ontem',
-              color: _amber,
-              onTap: () => _snack(context, 'Abrir etiqueta — em breve'),
-            ),
           ],
         ),
       ),
@@ -294,76 +262,6 @@ class _Stat extends StatelessWidget {
           ),
           Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
         ],
-      ),
-    );
-  }
-}
-
-class _RecentTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _RecentTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: _surface,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            border: Border.all(color: _border),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(icon, color: color, size: 18),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: _text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(color: _muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: _muted, size: 18),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -1,329 +1,252 @@
 import 'package:flutter/material.dart';
 
-const _bg = Color(0xFF0A0E17);
+import '../../models/modelo_etiqueta.dart';
+import '../../models/sessao.dart';
+import '../../services/modelos_service.dart';
+import '../login/login_screen.dart';
+
 const _surface = Color(0xFF11161F);
 const _border = Color(0xFF222A38);
 const _text = Color(0xFFF8FAFC);
 const _muted = Color(0xFF7C8899);
 
-class Modelo {
-  final String nome;
-  final String categoria;
-  final String tipo; // barcode | qr | texto
-  final int usos;
-
-  const Modelo({
-    required this.nome,
-    required this.categoria,
-    required this.tipo,
-    required this.usos,
-  });
-}
-
-const _modelos = [
-  Modelo(nome: 'Etiqueta de Produto', categoria: 'Produto', tipo: 'barcode', usos: 342),
-  Modelo(nome: 'Preço Gôndola', categoria: 'Preço', tipo: 'texto', usos: 128),
-  Modelo(nome: 'QR de Envio', categoria: 'Logística', tipo: 'qr', usos: 87),
-  Modelo(nome: 'Validade', categoria: 'Alimento', tipo: 'texto', usos: 56),
-  Modelo(nome: 'Patrimônio', categoria: 'Interno', tipo: 'barcode', usos: 41),
-  Modelo(nome: 'Endereço de Remessa', categoria: 'Logística', tipo: 'qr', usos: 29),
-];
+enum _Filtro { todos, ativos, inativos }
 
 class TemplatesTab extends StatefulWidget {
-  const TemplatesTab({super.key});
+  final Sessao sessao;
+  final bool ativo;
+  final ValueChanged<int?>? onCarregado;
+  final ModelosService? service;
+
+  const TemplatesTab({
+    super.key,
+    required this.sessao,
+    this.ativo = true,
+    this.onCarregado,
+    this.service,
+  });
 
   @override
   State<TemplatesTab> createState() => _TemplatesTabState();
 }
 
 class _TemplatesTabState extends State<TemplatesTab> {
-  String _categoria = 'Todos';
+  late final _service = widget.service ?? ModelosService();
+  List<ModeloEtiqueta>? _modelos;
+  ModelosException? _erro;
+  bool _carregando = false;
+  String _busca = '';
+  _Filtro _filtro = _Filtro.todos;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.ativo) _carregar();
+  }
+
+  @override
+  void didUpdateWidget(covariant TemplatesTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.ativo && !oldWidget.ativo && _modelos == null && _erro == null) {
+      _carregar();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.service == null) _service.dispose();
+    super.dispose();
+  }
+
+  Future<void> _carregar() async {
+    if (_carregando) return;
+    setState(() {
+      _carregando = true;
+      _erro = null;
+    });
+    try {
+      final modelos = await _service.listar(widget.sessao);
+      if (!mounted) return;
+      setState(() => _modelos = modelos);
+      widget.onCarregado?.call(modelos.length);
+    } on ModelosException catch (erro) {
+      if (!mounted) return;
+      setState(() {
+        _modelos = null;
+        _erro = erro;
+      });
+      widget.onCarregado?.call(null);
+    } finally {
+      if (mounted) setState(() => _carregando = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    const categorias = ['Todos', 'Produto', 'Preço', 'Logística', 'Alimento', 'Interno'];
-    final filtrados = _categoria == 'Todos'
-        ? _modelos
-        : _modelos.where((m) => m.categoria == _categoria).toList();
+    final cozinha = widget.sessao.usuario.cozinhaId;
+    final modelos = _modelos;
+    final busca = _busca.trim().toLowerCase();
+    final filtrados = modelos?.where((modelo) {
+      if (_filtro == _Filtro.ativos && !modelo.ativo) return false;
+      if (_filtro == _Filtro.inativos && modelo.ativo) return false;
+      return '${modelo.nome} ${modelo.codigo}'.toLowerCase().contains(busca);
+    }).toList();
 
     return SafeArea(
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
+      child: RefreshIndicator(
+        onRefresh: _carregar,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
                     'Modelos',
                     style: TextStyle(
                       color: _text,
                       fontSize: 28,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: -0.7,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${_modelos.length} modelos disponíveis',
-                    style: const TextStyle(color: _muted, fontSize: 14),
+                ),
+                IconButton(
+                  tooltip: 'Atualizar modelos',
+                  onPressed: _carregando ? null : _carregar,
+                  icon: const Icon(Icons.refresh, color: _text),
+                ),
+              ],
+            ),
+            if (modelos != null)
+              Text(
+                '${modelos.length} modelos disponíveis',
+                style: const TextStyle(color: _muted, fontSize: 14),
+              ),
+            const SizedBox(height: 20),
+            TextField(
+              onChanged: (value) => setState(() => _busca = value),
+              style: const TextStyle(color: _text),
+              decoration: InputDecoration(
+                hintText: 'Buscar modelos...',
+                hintStyle: const TextStyle(color: _muted),
+                prefixIcon: const Icon(Icons.search, color: _muted),
+                filled: true,
+                fillColor: _surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final (filtro, label) in [
+                  (_Filtro.todos, 'Todos'),
+                  (_Filtro.ativos, 'Ativos'),
+                  (_Filtro.inativos, 'Inativos'),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: _filtro == filtro,
+                    onSelected: (_) => setState(() => _filtro = filtro),
                   ),
-                  const SizedBox(height: 20),
-                  // Busca (visual)
-                  Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: _surface,
-                      border: Border.all(color: _border),
-                      borderRadius: BorderRadius.circular(10),
+              ],
+            ),
+            const SizedBox(height: 20),
+            if (_carregando)
+              const Center(child: CircularProgressIndicator())
+            else if (_erro case final erro?)
+              Column(
+                children: [
+                  Text(erro.mensagem, style: const TextStyle(color: _text)),
+                  const SizedBox(height: 8),
+                  if (erro.sessaoExpirada)
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (_) => false,
+                      ),
+                      child: const Text('Voltar ao login'),
+                    )
+                  else
+                    TextButton(
+                      onPressed: _carregar,
+                      child: const Text('Tentar novamente'),
                     ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.search, color: _muted, size: 20),
-                        SizedBox(width: 8),
-                        Text(
-                          'Buscar modelos...',
-                          style: TextStyle(color: _muted, fontSize: 14),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: categorias.map((c) {
-                        final active = c == _categoria;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: GestureDetector(
-                            onTap: () => setState(() => _categoria = c),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 7,
-                              ),
-                              decoration: BoxDecoration(
-                                color: active ? _text : _surface,
-                                border: Border.all(
-                                  color: active ? _text : _border,
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                c,
-                                style: TextStyle(
-                                  color: active ? _bg : _muted,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
                 ],
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.82,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, i) => _ModeloCard(modelo: filtrados[i]),
-                childCount: filtrados.length,
-              ),
-            ),
-          ),
-        ],
+              )
+            else if (cozinha == null || cozinha.isEmpty)
+              const Text(
+                'Sua conta não possui uma cozinha vinculada. Solicite a vinculação ao administrador.',
+                style: TextStyle(color: _muted),
+              )
+            else if (filtrados != null && filtrados.isEmpty)
+              Text(
+                modelos!.isEmpty
+                    ? 'Nenhum modelo encontrado para sua cozinha.'
+                    : 'Nenhum modelo corresponde à busca ou ao filtro.',
+                style: const TextStyle(color: _muted),
+              )
+            else if (filtrados != null)
+              for (final modelo in filtrados) _ModeloCard(modelo: modelo),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _ModeloCard extends StatelessWidget {
-  final Modelo modelo;
+  final ModeloEtiqueta modelo;
   const _ModeloCard({required this.modelo});
+
+  String _medida(double valor) => valor == valor.roundToDouble()
+      ? valor.toInt().toString()
+      : valor.toString();
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: _surface,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _surface,
+        border: Border.all(color: _border),
         borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${modelo.nome} — em breve'),
-              backgroundColor: _surface,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: _border),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: _preview(),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.label_outline, color: _muted, size: 28),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  modelo.nome,
+                  style: const TextStyle(
+                    color: _text,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      modelo.nome,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          modelo.categoria,
-                          style: const TextStyle(color: _muted, fontSize: 11),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${modelo.usos} usos',
-                          style: const TextStyle(color: _muted, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ],
+                const SizedBox(height: 4),
+                Text(
+                  '${modelo.codigo} · ${_medida(modelo.larguraMm)} x ${_medida(modelo.alturaMm)} mm',
+                  style: const TextStyle(color: _muted),
                 ),
-              ),
-            ],
+                if (modelo.padrao)
+                  const Text('Padrão', style: TextStyle(color: _muted)),
+              ],
+            ),
           ),
-        ),
+          Text(
+            modelo.ativo ? 'Ativo' : 'Inativo',
+            style: TextStyle(color: modelo.ativo ? Colors.greenAccent : _muted),
+          ),
+        ],
       ),
     );
   }
-
-  Widget _preview() {
-    switch (modelo.tipo) {
-      case 'barcode':
-        return const Padding(
-          padding: EdgeInsets.all(14),
-          child: CustomPaint(painter: _BarcodePainter()),
-        );
-      case 'qr':
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: CustomPaint(painter: _QRPainter()),
-          ),
-        );
-      default:
-        return Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(height: 5, width: 56, color: Colors.black),
-              const SizedBox(height: 6),
-              Container(height: 2, width: 40, color: Colors.grey.shade400),
-              const SizedBox(height: 4),
-              Container(height: 2, width: 48, color: Colors.grey.shade400),
-              const SizedBox(height: 4),
-              Container(height: 2, width: 32, color: Colors.grey.shade400),
-              const SizedBox(height: 8),
-              Container(height: 7, width: 34, color: Colors.black),
-            ],
-          ),
-        );
-    }
-  }
-}
-
-class _BarcodePainter extends CustomPainter {
-  const _BarcodePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.black;
-    const widths = [2.0, 1.0, 3.0, 1.0, 2.0, 4.0, 1.0, 2.0, 1.0, 3.0, 2.0, 1.0];
-    double x = size.width * 0.08;
-    final end = size.width * 0.92;
-    final barHeight = size.height * 0.75;
-    final y = (size.height - barHeight) / 2;
-    int i = 0;
-    while (x < end && i < 200) {
-      final w = widths[i % widths.length];
-      if (i.isEven) {
-        canvas.drawRect(Rect.fromLTWH(x, y, w, barHeight), paint);
-      }
-      x += w + 2;
-      i++;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _QRPainter extends CustomPainter {
-  const _QRPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.black;
-    final cell = size.width / 7;
-    const pattern = [
-      [1, 1, 1, 0, 1, 1, 1],
-      [1, 0, 1, 0, 1, 0, 1],
-      [1, 1, 1, 0, 1, 1, 1],
-      [0, 0, 0, 1, 0, 0, 0],
-      [1, 1, 1, 0, 1, 1, 1],
-      [1, 0, 1, 0, 1, 0, 1],
-      [1, 1, 1, 0, 1, 1, 1],
-    ];
-    for (int y = 0; y < 7; y++) {
-      for (int x = 0; x < 7; x++) {
-        if (pattern[y][x] == 1) {
-          canvas.drawRect(
-            Rect.fromLTWH(x * cell, y * cell, cell, cell),
-            paint,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
