@@ -4,6 +4,7 @@ import '../../models/modelo_etiqueta.dart';
 import '../../models/sessao.dart';
 import '../../services/modelos_service.dart';
 import '../login/login_screen.dart';
+import 'preview_modelo_dialog.dart';
 
 const _surface = Color(0xFF11161F);
 const _border = Color(0xFF222A38);
@@ -79,6 +80,16 @@ class _TemplatesTabState extends State<TemplatesTab> {
     } finally {
       if (mounted) setState(() => _carregando = false);
     }
+  }
+
+  void _abrirPreview(ModeloEtiqueta modelo) {
+    showDialog(
+      context: context,
+      builder: (_) => PreviewModeloDialog(
+        sessao: widget.sessao,
+        modelo: modelo,
+      ),
+    );
   }
 
   @override
@@ -190,7 +201,11 @@ class _TemplatesTabState extends State<TemplatesTab> {
                 style: const TextStyle(color: _muted),
               )
             else if (filtrados != null)
-              for (final modelo in filtrados) _ModeloCard(modelo: modelo),
+              for (final modelo in filtrados)
+                _ModeloCard(
+                  modelo: modelo,
+                  onTap: () => _abrirPreview(modelo),
+                ),
           ],
         ),
       ),
@@ -200,7 +215,9 @@ class _TemplatesTabState extends State<TemplatesTab> {
 
 class _ModeloCard extends StatelessWidget {
   final ModeloEtiqueta modelo;
-  const _ModeloCard({required this.modelo});
+  final VoidCallback? onTap;
+
+  const _ModeloCard({required this.modelo, this.onTap});
 
   String _medida(double valor) => valor == valor.roundToDouble()
       ? valor.toInt().toString()
@@ -208,44 +225,48 @@ class _ModeloCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _surface,
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.label_outline, color: _muted, size: 28),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  modelo.nome,
-                  style: const TextStyle(
-                    color: _text,
-                    fontWeight: FontWeight.w600,
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _surface,
+          border: Border.all(color: _border),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.label_outline, color: _muted, size: 28),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    modelo.nome,
+                    style: const TextStyle(
+                      color: _text,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${modelo.codigo} · ${_medida(modelo.larguraMm)} x ${_medida(modelo.alturaMm)} mm',
-                  style: const TextStyle(color: _muted),
-                ),
-                if (modelo.padrao)
-                  const Text('Padrão', style: TextStyle(color: _muted)),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    '${modelo.codigo} · ${_medida(modelo.larguraMm)} x ${_medida(modelo.alturaMm)} mm',
+                    style: const TextStyle(color: _muted),
+                  ),
+                  if (modelo.padrao)
+                    const Text('Padrão', style: TextStyle(color: _muted)),
+                ],
+              ),
             ),
-          ),
-          Text(
-            modelo.ativo ? 'Ativo' : 'Inativo',
-            style: TextStyle(color: modelo.ativo ? Colors.greenAccent : _muted),
-          ),
-        ],
+            Text(
+              modelo.ativo ? 'Ativo' : 'Inativo',
+              style: TextStyle(color: modelo.ativo ? Colors.greenAccent : _muted),
+            ),
+          ],
+        ),
       ),
     );
   }
