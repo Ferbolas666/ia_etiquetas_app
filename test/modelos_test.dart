@@ -5,11 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ia_etiquetas_app/models/empresa.dart';
+import 'package:ia_etiquetas_app/models/modelo_etiqueta.dart';
 import 'package:ia_etiquetas_app/models/sessao.dart';
 import 'package:ia_etiquetas_app/models/usuario.dart';
 import 'package:ia_etiquetas_app/screens/templates/templates_tab.dart';
 import 'package:ia_etiquetas_app/screens/main_shell.dart';
+import 'package:ia_etiquetas_app/services/impressao_service.dart';
 import 'package:ia_etiquetas_app/services/modelos_service.dart';
+import 'package:ia_etiquetas_app/services/zpl_etiqueta.dart';
 
 Sessao sessao([String? cozinha = 'cozinha-a']) => Sessao(
   token: 'token-teste',
@@ -36,6 +39,130 @@ Map<String, dynamic> modelo(String id, String? cozinha, {bool ativo = true}) =>
     };
 
 void main() {
+  test('mantém layout e impressora vinculada ao modelo', () {
+    final data = modelo('1', 'cozinha-a')
+      ..['impressora_id'] = 'impressora-1'
+      ..['linguagem'] = 'ZPL'
+      ..['dpi'] = 203
+      ..['layout_json'] = {
+        'elementos': [
+          {'type': 'text', 'text': 'Produto'},
+        ],
+      };
+
+    final parsed = ModeloEtiqueta.fromJson(data);
+    expect(parsed.impressoraId, 'impressora-1');
+    expect(parsed.linguagem, 'ZPL');
+    expect(parsed.dpi, 203);
+    expect(parsed.layoutJson?['elementos'], hasLength(1));
+  });
+
+  test('gera ZPL com os valores editados no layout do modelo', () {
+    final modelo = ModeloEtiqueta(
+      id: '1',
+      codigo: 'T001',
+      nome: 'Etiqueta de teste',
+      larguraMm: 75,
+      alturaMm: 50,
+      ativo: true,
+      padrao: false,
+      cozinhaId: 'cozinha-a',
+      impressoraId: 'impressora-1',
+      linguagem: 'ZPL',
+      dpi: 203,
+      layoutJson: {
+        'cortes_mm': {'left': 0, 'right': 0, 'top': 0, 'bottom': 0},
+        'elementos': [
+          {
+            'type': 'text',
+            'x': 4,
+            'y': 4,
+            'w': 92,
+            'h': 12,
+            'text': 'Produto',
+            'size': 5.5,
+            'bold': true,
+            'align': 'center',
+          },
+          {'type': 'line', 'x': 4, 'y': 17, 'w': 92, 'h': 2},
+          {
+            'type': 'custom',
+            'x': 8,
+            'y': 22,
+            'w': 84,
+            'h': 9,
+            'label': 'Lote',
+            'text': 'Original',
+            'size': 3.5,
+          },
+        ],
+      },
+    );
+
+    final campos = camposEditaveisModelo(modelo);
+    expect(campos.map((campo) => campo.chave), ['texto_1', 'custom_3']);
+    final zpl = gerarZpl(modelo, {
+      'texto_1': 'Suco de açaí',
+      'custom_3': 'L42',
+    });
+    expect(zpl, startsWith('^XA'));
+    expect(zpl, contains('Suco de acai'));
+    expect(zpl, contains('Lote: L42'));
+    expect(zpl, endsWith('^XZ'));
+  });
+
+  test('gera prévia com os valores editados usando a rota do React', () async {
+    final service = ModelosService(
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/v1/modelos-etiqueta/1/preview-png');
+        expect(request.headers['Authorization'], 'Bearer token-teste');
+        expect(jsonDecode(request.body), {
+          'valores': {'texto_1': 'Suco de açaí'},
+        });
+        return http.Response.bytes([1, 2, 3], 200);
+      }),
+    );
+    addTearDown(service.dispose);
+
+    expect(
+      await service.previewPNG(
+        sessao(),
+        '1',
+        valores: {'texto_1': 'Suco de açaí'},
+      ),
+      [1, 2, 3],
+    );
+  });
+
+  test('envia ZPL autenticado ao agente da impressora vinculada', () async {
+    final service = ImpressaoService(
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(
+          request.url.path,
+          '/api/v1/impressoras/impressora-1/imprimir-agente',
+        );
+        expect(request.headers['Authorization'], 'Bearer token-teste');
+        expect(jsonDecode(request.body), {'zpl': '^XA^XZ'});
+        return http.Response(
+          jsonEncode({'sucesso': true, 'mensagem': 'Etiqueta enviada.'}),
+          200,
+        );
+      }),
+    );
+    addTearDown(service.dispose);
+
+    expect(
+      await service.imprimir(
+        sessao: sessao(),
+        impressoraId: 'impressora-1',
+        zpl: '^XA^XZ',
+      ),
+      'Etiqueta enviada.',
+    );
+  });
+
   test('envia token e mantém somente modelos da cozinha da sessão', () async {
     final service = ModelosService(
       client: MockClient((request) async {

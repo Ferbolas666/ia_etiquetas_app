@@ -66,12 +66,10 @@ class ModelosService {
     try {
       final data = jsonDecode(response.body);
       if (data is! List) throw const FormatException();
-      return data
-          .map((item) {
-            if (item is! Map<String, dynamic>) throw const FormatException();
-            return ModeloEtiqueta.fromJson(item);
-          })
-          .toList();
+      return data.map((item) {
+        if (item is! Map<String, dynamic>) throw const FormatException();
+        return ModeloEtiqueta.fromJson(item);
+      }).toList();
     } on FormatException {
       throw const ModelosException(
         'O servidor retornou uma lista de modelos inválida.',
@@ -79,7 +77,11 @@ class ModelosService {
     }
   }
 
-  Future<Uint8List> previewPNG(Sessao sessao, String modeloId) async {
+  Future<Uint8List> previewPNG(
+    Sessao sessao,
+    String modeloId, {
+    Map<String, String> valores = const {},
+  }) async {
     late final http.Response response;
     try {
       response = await _client
@@ -90,7 +92,7 @@ class ModelosService {
               'Content-Type': 'application/json',
               'Authorization': 'Bearer ${sessao.token}',
             },
-            body: jsonEncode({'valores': <String, String>{}}),
+            body: jsonEncode({'valores': valores}),
           )
           .timeout(const Duration(seconds: 25));
     } on TimeoutException {
@@ -110,7 +112,8 @@ class ModelosService {
       );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      var msg = 'Não foi possível gerar o preview (HTTP ${response.statusCode}).';
+      var msg =
+          'Não foi possível gerar o preview (HTTP ${response.statusCode}).';
       try {
         final data = jsonDecode(response.body);
         if (data is Map && data['erro'] is String) {

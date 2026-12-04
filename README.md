@@ -27,4 +27,9 @@ atualizada, pesquisada e filtrada por situação.
 A rota nova exige publicar a alteração correspondente no backend. Ela filtra
 por cozinha no servidor; as rotas já existentes do site não foram alteradas e
 não aplicam essa restrição.
-As demais operações de edição e impressão ainda não estão implementadas no app.
+
+Ao tocar no ícone de impressão de um modelo ativo, o app abre o editor com os
+campos do layout. A prévia pode ser atualizada com os valores digitados; ao
+imprimir, o app gera ZPL e envia para `/impressoras/{id}/imprimir-agente`, usando
+a impressora vinculada ao modelo e a sessão atual. O agente precisa estar
+disponível, e a impressão direta pelo app é compatível com modelos em ZPL.

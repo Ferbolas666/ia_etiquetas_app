@@ -7,6 +7,10 @@ class ModeloEtiqueta {
   final bool ativo;
   final bool padrao;
   final String? cozinhaId;
+  final String? impressoraId;
+  final String? linguagem;
+  final int? dpi;
+  final Map<String, dynamic>? layoutJson;
 
   const ModeloEtiqueta({
     required this.id,
@@ -17,6 +21,10 @@ class ModeloEtiqueta {
     required this.ativo,
     required this.padrao,
     required this.cozinhaId,
+    this.impressoraId,
+    this.linguagem,
+    this.dpi,
+    this.layoutJson,
   });
 
   factory ModeloEtiqueta.fromJson(Map<String, dynamic> json) {
@@ -28,6 +36,10 @@ class ModeloEtiqueta {
     final ativo = json['ativo'];
     final padrao = json['padrao'];
     final cozinha = json['cozinha_id'];
+    final impressora = json['impressora_id'];
+    final linguagem = json['linguagem'];
+    final dpi = json['dpi'];
+    final layout = json['layout_json'];
     if (id is! String ||
         id.isEmpty ||
         codigo is! String ||
@@ -36,7 +48,11 @@ class ModeloEtiqueta {
         altura is! num ||
         ativo is! bool ||
         padrao is! bool ||
-        (cozinha != null && cozinha is! String)) {
+        (cozinha != null && cozinha is! String) ||
+        (impressora != null && impressora is! String) ||
+        (linguagem != null && linguagem is! String) ||
+        (dpi != null && dpi is! num) ||
+        (layout != null && layout is! Map)) {
       throw const FormatException('Modelo de etiqueta inválido.');
     }
     return ModeloEtiqueta(
@@ -48,6 +64,10 @@ class ModeloEtiqueta {
       ativo: ativo,
       padrao: padrao,
       cozinhaId: cozinha as String?,
+      impressoraId: impressora as String?,
+      linguagem: linguagem as String?,
+      dpi: (dpi as num?)?.toInt(),
+      layoutJson: layout == null ? null : Map<String, dynamic>.from(layout),
     );
   }
 }

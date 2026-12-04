@@ -82,12 +82,14 @@ class _TemplatesTabState extends State<TemplatesTab> {
     }
   }
 
-  void _abrirPreview(ModeloEtiqueta modelo) {
+  void _abrirPreview(ModeloEtiqueta modelo, {bool iniciarEdicao = false}) {
     showDialog(
       context: context,
       builder: (_) => PreviewModeloDialog(
         sessao: widget.sessao,
         modelo: modelo,
+        iniciarEdicao: iniciarEdicao,
+        modelosService: _service,
       ),
     );
   }
@@ -205,6 +207,7 @@ class _TemplatesTabState extends State<TemplatesTab> {
                 _ModeloCard(
                   modelo: modelo,
                   onTap: () => _abrirPreview(modelo),
+                  onPrint: () => _abrirPreview(modelo, iniciarEdicao: true),
                 ),
           ],
         ),
@@ -216,8 +219,9 @@ class _TemplatesTabState extends State<TemplatesTab> {
 class _ModeloCard extends StatelessWidget {
   final ModeloEtiqueta modelo;
   final VoidCallback? onTap;
+  final VoidCallback? onPrint;
 
-  const _ModeloCard({required this.modelo, this.onTap});
+  const _ModeloCard({required this.modelo, this.onTap, this.onPrint});
 
   String _medida(double valor) => valor == valor.roundToDouble()
       ? valor.toInt().toString()
@@ -263,7 +267,15 @@ class _ModeloCard extends StatelessWidget {
             ),
             Text(
               modelo.ativo ? 'Ativo' : 'Inativo',
-              style: TextStyle(color: modelo.ativo ? Colors.greenAccent : _muted),
+              style: TextStyle(
+                color: modelo.ativo ? Colors.greenAccent : _muted,
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: 'Editar e imprimir etiqueta',
+              onPressed: modelo.ativo ? onPrint : null,
+              icon: const Icon(Icons.print_outlined, color: _text),
             ),
           ],
         ),
